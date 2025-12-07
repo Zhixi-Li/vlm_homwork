@@ -87,18 +87,33 @@ class SpiderSolitaireRewardCalculator(BaseRewardCalculator):
         # ---------- ANSWER SCORE ----------
         gt_answer = None
         try:
-            gt_answer = identity["ground_truth"]["answer"]
-        except Exception:
+            # 支持两种结构：
+            # 1. identity["ground_truth"]["answer"] - 传统结构
+            # 2. identity["answer"] - 当前结构（根据您的输出）
+            if "ground_truth" in identity:
+                gt_answer = identity["ground_truth"]["answer"]
+            else:
+                gt_answer = identity["answer"]  # ✅ 修复：支持直接在identity根目录的结构
+        except Exception as e:
+            print(f"⚠️ 获取真实答案失败: {e}, identity: {identity}")
             # ground truth 缺失 → 记为错误
             return format_score
 
         model_answer = extracted_output.get("answer")
 
-        # 严格字符串对比（建议：全部 strip）
-        if str(model_answer).strip() == str(gt_answer).strip():
+        # 严格字符串对比，去除两端空白
+        model_answer_str = str(model_answer).strip()
+        gt_answer_str = str(gt_answer).strip()
+
+        print(f"DEBUG: 模型答案: '{model_answer_str}'")  # ✅ 调试：查看比较的内容
+        print(f"DEBUG: 真实答案: '{gt_answer_str}'")
+
+        if model_answer_str == gt_answer_str:
             answer_score = 0.9
+            print(f"DEBUG: 答案匹配！得分为: {format_score + answer_score}")  # ✅ 调试：匹配结果
         else:
             answer_score = 0.0
+            print(f"DEBUG: 答案不匹配！得分为: {format_score + answer_score}")
 
         return format_score + answer_score
 

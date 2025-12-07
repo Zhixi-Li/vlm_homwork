@@ -383,7 +383,7 @@ class BaseEvaluator:
                     {
                         "type": "image_url",
                         "image_url": {
-                            "url": f"data:image/jpeg;base64,{image_base64}"
+                            "url": f"data:image/png;base64,{image_base64}"
                         }
                     }
                 )
@@ -400,6 +400,26 @@ class BaseEvaluator:
             "tool_choice": "auto"
         })
         # print("DEBUG payload", payload)
+        # 🔍 调试：打印数据集内容
+        print("\n" + "="*80)
+        print("DEBUG: 数据集内容")
+        print("="*80)
+        # 打印问题
+        if "messages" in input_data:
+            user_msg = input_data["messages"][0]["content"]
+        else:
+            user_msg = input_data["prompt"][0]["content"]
+        # print("问题:", user_msg[:200] + "..." if len(user_msg) > 200 else user_msg)
+        # print("问题:", user_msg)
+        print('图片:', input_data['image'])
+        # 打印真实答案
+        if "reward_model" in input_data and "ground_truth" in input_data["reward_model"]:
+            ground_truth = input_data["reward_model"]["ground_truth"]
+            if "answer" in ground_truth:
+                print("真实答案:", ground_truth["answer"])
+            if "analysis" in ground_truth:
+                print("真实分析:", ground_truth["analysis"])
+        print("="*80)
         all_payloads = [payload]
         try:
             turn_record = {}
@@ -441,6 +461,14 @@ class BaseEvaluator:
                     total_tokens += usage.get("total_tokens", 0)
                     global_seq_tokens = usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)
                     message = raw_response["choices"][0]["message"]
+                    # 🔍 调试：打印模型原始输出
+                    print("" + "="*80)
+                    print("DEBUG: 模型原始输出")
+                    print("="*80)
+                    if "content" in message:
+                        model_response = message["content"]
+                        print("模型输出:", model_response[:300] + "..." if len(model_response) > 300 else model_response)
+                    print("="*80)
                     
                     # def message_transform(message):
                     #     message_allowed_keys_set = set(['role', 'content', 'tool_calls', 'function_call'])
@@ -525,7 +553,25 @@ class BaseEvaluator:
                 response_context = self._messages_to_context(messages[len(input_data["messages"]):])
             # print("DEBUG full_context", full_context)
             score = reward_calculator.verify_score(model_output=response_context, identity=input_data["reward_model"]["ground_truth"], **self.verify_correction_kwargs) if reward_calculator else None
+            # 🔍 调试：打印最终评测结果
+            print("" + "="*80)
+            print("DEBUG: 最终评测结果")
+            print("DEBUG: 最终评测结果")
+            print("="*80)
+            print("="*80)
+            print("分数:", score)
+            print("分数:", score)
+            print("="*80)
+            print("="*80)
             extracted_output = reward_calculator.extract_output(response_context)
+            extracted_output = reward_calculator.extract_output(response_context)
+            # 🔍 调试：打印提取的输出
+            # 🔍 调试：打印提取的输出
+            print("" + "="*80)
+            print("DEBUG: 提取的输出")
+            print("="*80)
+            print("提取结果:", extracted_output)
+            print("="*80)
             # has reached_max_turns?
             reached_max_turns = (
                 (self.max_assistant_turns is not None and assistant_turn_count >= self.max_assistant_turns) or

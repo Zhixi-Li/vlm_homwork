@@ -1,0 +1,27 @@
+Basic Evaluation Information
+Item,Value
+Evaluation Model,/inspire/hdd/project/multimodal-machine-learning-and-generative-model/public/models/Qwen/Qwen3-VL-32B-Instruct
+Dataset Path,internbootcamp/bootcamps/spider_solitaire/data/spider_vqa/spider_20251207040939_train.jsonl
+Tool Configuration,Default
+Output Path,internbootcamp/bootcamps/spider_solitaire/outputs/inspire-hdd-project-multimodal-machine-learning-and-generative-model-public-models-Qwen-Qwen3-VL-32B-Instruct/eval_results_20251207041343.jsonl
+Max Assistant Turns,
+Max User Turns,
+api_extra_params,{}
+api_extra_headers,{}
+
+Overall Statistics
+Metric,Value
+Total Samples,50
+Successful Samples,50
+Failed Samples,0
+Success Rate,100.00%
+Overall Average Score,0.2800
+
+Data Source Summary Statistics
+Data Source,Total Samples,,Success Count,Failed Count,Success Rate,Average Score,Max Score,Min Score,Avg Assistant Turns,Avg Tool Calls,Avg Interaction Turns,Avg Initial Prompt Tokens,Avg Completion Tokens,Avg Global Sequence Tokens,Avg Cumulative Prompt Tokens,Avg Total Tokens
+bootcamp/SpiderSolitaire,50,,50,0,100.00%,0.2800,1.0000,0.1000,1.00,0.00,1.00,1891.00,120.70,2011.70,1891.00,2011.70
+
+Generator Detailed Statistics
+Data Source,Generator Name,Sample Count,Success Count,Failed Count,Success Rate,Average Score,Max Score,Min Score,Avg Assistant Turns,Avg Tool Calls,Avg Interaction Turns,Avg Initial Prompt Tokens,Avg Completion Tokens,Avg Cumulative Prompt Tokens,Avg Global Sequence Tokens,Avg Total Tokens
+bootcamp/SpiderSolitaire,basic,50,50,0,100.00%,0.2800,1.0000,0.1000,1.00,0.00,1.00,1891.00,120.70,2011.70,1891.00,2011.70
+

@@ -63,20 +63,37 @@ class SpiderSolitaireInstructionGenerator(BaseInstructionGenerator):
         model = Model(num_waste=self.num_waste)
 
         # 2. 随机 deal
-        self._apply_random_deals(model)
+        deals = random.randint(0, self.max_random_deals)
+        for _ in range(deals):
+            if model.canDeal():
+                model.dealUp()
+            else:
+                break
 
         # 3. 随机移动
-        self._apply_random_moves(model)
+        moves = random.randint(0, self.max_random_moves)
+        for _ in range(moves):
+            possible_moves = model.get_all_possible_moves()
+            if not possible_moves:
+                break
+            src_pile, dst_pile, card_idx = random.choice(possible_moves)
+
+            model.grab(src_pile, card_idx)
+            if dst_pile >= model.num_waste:
+                model.selectionToFoundation(dst_pile - model.num_waste)
+            else:
+                model.selectionToWaste(dst_pile)
 
         # 4. 生成图像与状态文件（写入临时目录）
         sample_uid = str(uuid.uuid4())[:8]
-        temp_dir = self._ensure_temp_dir()
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        temp_dir = os.path.join(current_dir, "data", "tmp")
+        os.makedirs(temp_dir, exist_ok=True)
 
         img_path = os.path.join(temp_dir, f"board_{sample_uid}.png")
         state_path = os.path.join(temp_dir, f"board_{sample_uid}.json")
 
         # 导出棋盘图像
-        # exporter = ImageExporter(model_instance=model, card_dir=self.card_dir, output_path=img_path)
         exporter = ImageExporter(model, self.card_dir, img_path)
         exporter.generate_image()
 
@@ -105,68 +122,89 @@ class SpiderSolitaireInstructionGenerator(BaseInstructionGenerator):
         return identity
 
     # ------------------------------------------------------------
-    # prompt 生成
+    # 优化后的 prompt 生成
     # ------------------------------------------------------------
-    def prompt_func(self, identity: Dict[str, Any]) -> str:
+    def prompt_func(self, identity: Dict[str, Any]) -> Dict[str, Any]:
         """
-        生成提示语，交给 LLM 作为输入。
+        生成多模态输入（文本 + 图像）- 优化版本
+
+        Args:
+            identity: 包含问题、图像路径等信息的字典
+
+        Returns:
+            dict: {
+                "prompt_txt": str,  # 文本提示
+                "prompt_img": str,  # 图像路径
+                "question": str     # 问题
+            }
         """
 
         question = identity["question"]
+        qa_type = identity.get("qa_type", "StateInfo")
+        options = identity.get("options")
 
-        prompt = f"""
-你是一位蜘蛛纸牌（Spider Solitaire）专家，能够根据游戏图像与 JSON 状态理解棋盘结构并进行精准推理。
+        # 根据问题类型调整提示
+        if options:
+            # 选择题
+            answer_format_hint = "请从给定的选项中选择一个正确答案（如 'A', 'B', 'C' 等）"
+            answer_example = '"A"'
+        else:
+            # 填空题
+            answer_format_hint = "请给出简洁明确的答案（数字、卡牌名称或描述性文字）"
+            answer_example = '"3"' if "how many" in question.lower() else '"Spade King"'
 
-任务：请回答下列与当前棋盘状态相关的问题。
+        # 优化后的prompt - 包含详细的指导和示例
+        prompt_txt = f"""你是一位蜘蛛纸牌（Spider Solitaire）视觉分析专家。你的任务是仔细观察游戏棋盘图像，理解当前游戏状态，并根据提供的问题进行精准推理和回答。
 
-问题：{question}
+# 重要提示
+1. **仔细观察图像**：注意每个waste pile中卡牌的排列、花色、点数、朝向（face-up/face-down）
+2. **注意编号规则**：
+   - Waste pile从左到右编号为 0, 1, 2, ...
+   - 每个pile中的卡牌从底部（最下面）开始编号为 0, 1, 2, ...
+3. **分步推理**：先观察图像细节，再结合游戏规则，最后得出答案
+4. **准确输出**：严格按照JSON格式输出，确保answer字段准确
 
-请根据图像（image_path 指向 PNG 文件）与 JSON 状态（state_path 指向游戏状态）进行推理。
+# 问题
+{question}
 
-最终请输出以下 JSON 格式：
+# 回答要求
+- **answer**: {answer_format_hint}
+- **analysis**: 详细说明你的推理过程，包括：
+  1. 你观察到的关键信息（哪些pile、哪些卡牌）
+  2. 应用的游戏规则或逻辑
+  3. 如何得出最终答案
 
-``json
+# 输出格式
+请严格按照以下JSON格式输出（不要添加任何其他内容）：
+
+```json
 {{
-    "answer": <你的答案>,
-    "analysis": <你的推理过程>
+    "answer": {answer_example},
+    "analysis": "第一步，我观察到... 第二步，根据规则... 因此答案是..."
 }}
-``
+```
 
-下面请开始推理。
-""".strip()
+# 示例（仅供参考格式）
+如果问题是"How many times can the stockpile still deal cards?"，正确的输出应该是：
 
-        return prompt
+```json
+{{
+    "answer": "2",
+    "analysis": "通过观察图像左上角的stockpile区域，我可以看到有2层重叠的卡牌。根据蜘蛛纸牌规则，每层卡牌代表可以发牌一次。因此，stockpile还可以发牌2次。"
+}}
+```
 
-    # ------------------------------------------------------------
-    # 工具函数
-    # ------------------------------------------------------------
-    def _apply_random_deals(self, model: Model):
-        """执行 0～max_random_deals 次随机发牌。"""
-        deals = random.randint(0, self.max_random_deals)
-        for _ in range(deals):
-            if model.canDeal():
-                model.dealUp()
-            else:
-                break
+现在，请根据上述图像和问题，给出你的答案。记住：
+1. 仔细观察图像中的每个细节
+2. 按步骤进行推理
+3. 严格遵循JSON输出格式
+4. 确保answer字段的值准确无误
 
-    def _apply_random_moves(self, model: Model):
-        """执行 0～max_random_moves 次随机合法移动。"""
-        moves = random.randint(0, self.max_random_moves)
-        for _ in range(moves):
-            possible_moves = model.get_all_possible_moves()
-            if not possible_moves:
-                break
-            src_pile, dst_pile, card_idx = random.choice(possible_moves)
+开始作答：""".strip()
 
-            model.grab(src_pile, card_idx)
-            if dst_pile >= model.num_waste:
-                model.selectionToFoundation(dst_pile - model.num_waste)
-            else:
-                model.selectionToWaste(dst_pile)
-
-    def _ensure_temp_dir(self):
-        """Bootcamp 标准：统一写入 bootcamp/spider_solitaire/data/tmp"""
-        current_dir = os.path.dirname(os.path.abspath(__file__))
-        tmp_dir = os.path.join(current_dir, "data", "tmp")
-        os.makedirs(tmp_dir, exist_ok=True)
-        return tmp_dir
+        # 返回字典格式，包含图像路径
+        return {
+            "prompt_txt": prompt_txt,
+            "prompt_img": identity["image_path"],
+            "question": question
+        }
